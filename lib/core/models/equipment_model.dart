@@ -155,7 +155,7 @@ class EquipmentModel {
   String name;
   EquipmentCategory category;
   String typeLabel; // e.g. "Tractor", "Equipment", "Trailer"
-  num ratePerHour;
+  double ratePerHour;
   String location;
   num rating;
   String imageUrl;
@@ -224,7 +224,7 @@ class EquipmentModel {
         map['category'] as String? ?? 'other',
       ),
       typeLabel: map['typeLabel'] as String? ?? 'Equipment',
-      ratePerHour: map['ratePerHour'] as num? ?? 0,
+      ratePerHour: map['ratePerHour'] as double? ?? 0,
       location: map['location'] as String? ?? '',
       rating: map['rating'] as num? ?? 5.0,
       imageUrl: map['imageUrl'] as String? ?? '',

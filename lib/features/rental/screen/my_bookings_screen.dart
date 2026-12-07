@@ -5,13 +5,68 @@ import 'package:kissan_connect/core/constants/app_colors.dart';
 import 'package:kissan_connect/core/models/booking_model.dart';
 import 'package:kissan_connect/core/models/notification_model.dart';
 import 'package:kissan_connect/core/services/notification_service.dart';
+import 'package:kissan_connect/core/services/razorpay_service.dart';
 import 'package:kissan_connect/core/utils/contact_helper.dart';
+import 'package:kissan_connect/features/profile/provider/user_provider.dart';
+import 'package:provider/provider.dart';
 
-class MyBookingsScreen extends StatelessWidget {
+class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key});
 
   @override
+  State<MyBookingsScreen> createState() => _MyBookingsScreenState();
+}
+
+class _MyBookingsScreenState extends State<MyBookingsScreen> {
+  @override
   Widget build(BuildContext context) {
+    final RazorpayService _razorpayService = RazorpayService();
+    String? _payingBookingId;
+
+    @override
+    void initState() {
+      super.initState();
+      _razorpayService.init();
+    }
+
+    @override
+    void dispose() {
+      _razorpayService.dispose();
+      super.dispose();
+    }
+
+    Future<void> _initiatePayment(BookingModel booking) async {
+      setState(() => _payingBookingId = booking.id);
+
+      final user = context.read<UserProvider>().currentUser;
+
+      await _razorpayService.startBookingPayment(
+        bookingId: booking.id,
+        ownerId: booking.ownerId,
+        equipmentName: booking.equipmentName,
+        totalAmount: booking.totalAmount,
+        renterPhone: user?.phone ?? booking.renterPhone,
+
+        onSuccess: () {
+          if (!mounted) return;
+          setState(() => _payingBookingId = null);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Payment successful! Booking is now confirmed.'),
+              backgroundColor: Color(0xFF2E7D32),
+            ),
+          );
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() => _payingBookingId = null);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error), backgroundColor: Colors.red),
+          );
+        },
+      );
+    }
+
     final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
 
     return DefaultTabController(
@@ -148,14 +203,40 @@ class _BookingsList extends StatelessWidget {
   }
 }
 
-class _BookingCard extends StatelessWidget {
+class _BookingCard extends StatefulWidget {
   final BookingModel booking;
   final bool isOwnerView;
 
   const _BookingCard({required this.booking, required this.isOwnerView});
 
+  @override
+  State<_BookingCard> createState() => _BookingCardState();
+}
+
+class _BookingCardState extends State<_BookingCard> {
+  final RazorpayService _razorpayService = RazorpayService();
+  bool _isPaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.isOwnerView) {
+      _razorpayService.init();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (!widget.isOwnerView) {
+      _razorpayService.dispose();
+    }
+    super.dispose();
+  }
+
   Color _getStatusColor(BookingStatus status) {
     switch (status) {
+      case BookingStatus.accepted:
+        return const Color(0xFF6A1B9A);
       case BookingStatus.confirmed:
         return const Color(0xFF2E7D32);
       case BookingStatus.inProgress:
@@ -170,13 +251,58 @@ class _BookingCard extends StatelessWidget {
     }
   }
 
-  Future<void> _handleContact(BuildContext context) async {
-    String targetPhone = isOwnerView ? booking.renterPhone : booking.ownerPhone;
-    String targetName = isOwnerView ? booking.renterName : booking.ownerName;
+  String _getStatusLabel(BookingModel booking) {
+    if (booking.status == BookingStatus.accepted) {
+      return widget.isOwnerView ? 'AWAITING PAYMENT' : 'PAY TO CONFIRM';
+    }
+    if (booking.status == BookingStatus.confirmed &&
+        booking.paymentStatus == 'paid') {
+      return 'CONFIRMED • PAID';
+    }
+    return booking.status.name.toUpperCase();
+  }
 
-    // Fallback for older booking docs without ownerPhone
+  Future<void> _startPayment() async {
+    setState(() => _isPaying = true);
+
+    await _razorpayService.startBookingPayment(
+      bookingId: widget.booking.id,
+      ownerId: widget.booking.ownerId,
+      equipmentName: widget.booking.equipmentName,
+      totalAmount: widget.booking.totalAmount,
+      renterPhone: widget.booking.renterPhone,
+
+      onSuccess: () {
+        if (!mounted) return;
+        setState(() => _isPaying = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Payment successful! Booking is confirmed.'),
+            backgroundColor: Color(0xFF2E7D32),
+          ),
+        );
+      },
+      onError: (err) {
+        if (!mounted) return;
+        setState(() => _isPaying = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err), backgroundColor: Colors.red),
+        );
+      },
+    );
+  }
+
+  Future<void> _handleContact(BuildContext context) async {
+    final booking = widget.booking;
+    String targetPhone = widget.isOwnerView
+        ? booking.renterPhone
+        : booking.ownerPhone;
+    String targetName = widget.isOwnerView
+        ? booking.renterName
+        : booking.ownerName;
+
     if (targetPhone.isEmpty) {
-      final targetUid = isOwnerView ? booking.renterId : booking.ownerId;
+      final targetUid = widget.isOwnerView ? booking.renterId : booking.ownerId;
       final doc = await FirebaseFirestore.instance
           .collection('users')
           .doc(targetUid)
@@ -200,7 +326,6 @@ class _BookingCard extends StatelessWidget {
 
     if (!context.mounted) return;
 
-    // Bottom sheet with direct Call and WhatsApp actions
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -279,19 +404,25 @@ class _BookingCard extends StatelessWidget {
     String docId,
     BookingStatus newStatus,
   ) async {
+    final booking = widget.booking;
     try {
-      await FirebaseFirestore.instance.collection('bookings').doc(docId).update(
-        {'status': newStatus.name, 'updatedAt': FieldValue.serverTimestamp()},
-      );
+      await FirebaseFirestore.instance
+          .collection('bookings')
+          .doc(docId)
+          .update({
+            'status': newStatus.name,
+            if (newStatus == BookingStatus.accepted) 'paymentStatus': 'unpaid',
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
       await NotificationService.sendNotification(
         recipientId: booking.renterId,
-        title: newStatus == BookingStatus.confirmed
-            ? 'Booking Confirmed! 🚜'
+        title: newStatus == BookingStatus.accepted
+            ? 'Request Accepted! Complete Payment 💳'
             : 'Booking Declined',
-        body: newStatus == BookingStatus.confirmed
-            ? 'Your request for ${booking.equipmentName} was accepted by the owner.'
+        body: newStatus == BookingStatus.accepted
+            ? 'Your request for ${booking.equipmentName} was accepted. Tap Pay Now to confirm.'
             : 'Your request for ${booking.equipmentName} could not be accepted.',
-        type: newStatus == BookingStatus.confirmed
+        type: newStatus == BookingStatus.accepted
             ? NotificationType.bookingAccepted
             : NotificationType.bookingRejected,
         relatedDocId: docId,
@@ -307,7 +438,12 @@ class _BookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final booking = widget.booking;
     final statusColor = _getStatusColor(booking.status);
+    final bool showPayNow =
+        !widget.isOwnerView &&
+        booking.status == BookingStatus.accepted &&
+        booking.paymentStatus != 'paid';
 
     return Container(
       decoration: BoxDecoration(
@@ -326,7 +462,6 @@ class _BookingCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            // Equipment & Status Row
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -364,7 +499,7 @@ class _BookingCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        isOwnerView
+                        widget.isOwnerView
                             ? 'Rented by: ${booking.renterName}'
                             : 'Duration: ${booking.totalHours} hrs',
                         style: TextStyle(
@@ -393,9 +528,9 @@ class _BookingCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    booking.status.name.toUpperCase(),
+                    _getStatusLabel(booking),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold,
                       color: statusColor,
                     ),
@@ -406,7 +541,6 @@ class _BookingCard extends StatelessWidget {
 
             const Divider(height: 20),
 
-            // Price & Action Buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -414,23 +548,53 @@ class _BookingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Total Amount',
+                      widget.isOwnerView
+                          ? 'Your Payout (95.5%)'
+                          : 'Total Amount',
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.grey.shade500,
                       ),
                     ),
-                    Text(
-                      '₹${booking.totalAmount.toInt()}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                        color: Color(0xFF2E7D32),
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          widget.isOwnerView
+                              ? '₹${(booking.totalAmount * 0.955).toStringAsFixed(0)}'
+                              : '₹${booking.totalAmount.toDouble()}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: Color(0xFF2E7D32),
+                          ),
+                        ),
+                        if (booking.paymentStatus == 'paid') ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2E7D32).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: const Text(
+                              'PAID ✓',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
-                if (isOwnerView && booking.status == BookingStatus.pending) ...[
+                if (widget.isOwnerView &&
+                    booking.status == BookingStatus.pending) ...[
                   Row(
                     children: [
                       OutlinedButton(
@@ -461,11 +625,55 @@ class _BookingCard extends StatelessWidget {
                         onPressed: () => _updateStatus(
                           context,
                           booking.id,
-                          BookingStatus.confirmed,
+                          BookingStatus.accepted,
                         ),
                         child: const Text(
                           'Accept',
                           style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else if (showPayNow) ...[
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Contact Owner',
+                        onPressed: () => _handleContact(context),
+                        icon: const Icon(
+                          Icons.call_outlined,
+                          size: 20,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2E7D32),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: _isPaying ? null : _startPayment,
+                        icon: _isPaying
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.payment_rounded, size: 16),
+                        label: Text(
+                          _isPaying
+                              ? 'Opening...'
+                              : 'Pay ₹${booking.totalAmount.toInt()}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -479,7 +687,7 @@ class _BookingCard extends StatelessWidget {
                       color: AppColors.primary,
                     ),
                     label: Text(
-                      isOwnerView ? 'Call Renter' : 'Contact Owner',
+                      widget.isOwnerView ? 'Call Renter' : 'Contact Owner',
                       style: const TextStyle(
                         color: AppColors.primary,
                         fontWeight: FontWeight.bold,

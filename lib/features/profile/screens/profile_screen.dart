@@ -8,6 +8,7 @@ import 'package:kissan_connect/features/auth/screens/login_screen.dart';
 import 'package:kissan_connect/features/notifications/screens/notification_screen.dart';
 import 'package:kissan_connect/features/profile/provider/user_provider.dart';
 import 'package:kissan_connect/features/profile/screens/edit_profile_screen.dart';
+import 'package:kissan_connect/features/profile/screens/payout_details_screen.dart';
 import 'package:kissan_connect/features/rental/screen/my_bookings_screen.dart';
 import 'package:kissan_connect/features/rental/screen/my_equipment_screen.dart';
 import 'package:kissan_connect/features/rental/screen/saved_equipments_screen.dart';
@@ -189,6 +190,19 @@ class ProfileScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const SavedEquipmentsScreen(),
+                    ),
+                  );
+                },
+              ),
+              _buildMenuItem(
+                icon: Icons.account_balance_rounded,
+                title: context.tr('payout_details'),
+                subtitle: 'Receive 95.5% rental earnings',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PayoutDetailsScreen(),
                     ),
                   );
                 },

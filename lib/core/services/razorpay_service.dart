@@ -34,7 +34,7 @@ class RazorpayService {
     required String equipmentName,
     required double totalAmount,
     required String renterPhone,
-    required String renterEmail,
+
     required VoidCallback onSuccess,
     required Function(String error) onError,
   }) async {
@@ -90,12 +90,7 @@ class RazorpayService {
         'name': 'Kissan Connect',
         'order_id': data['orderId'],
         'description': 'Rental: $equipmentName',
-        'prefill': {
-          'contact': renterPhone,
-          'email': renterEmail.isNotEmpty
-              ? renterEmail
-              : 'farmer@kissanconnect.in',
-        },
+        'prefill': {'contact': renterPhone},
         'theme': {'color': '#2E7D32'},
       });
     } catch (e) {

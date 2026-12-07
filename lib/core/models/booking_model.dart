@@ -1,13 +1,23 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum BookingStatus { pending, confirmed, inProgress, completed, cancelled }
+enum BookingStatus {
+  pending,
+  accepted,
+  confirmed,
+  inProgress,
+  completed,
+  cancelled,
+  
+}
 
 extension BookingStatusExt on BookingStatus {
   String get name {
     switch (this) {
       case BookingStatus.pending:
         return 'pending';
+      case BookingStatus.accepted:
+        return 'accepted';
       case BookingStatus.confirmed:
         return 'confirmed';
       case BookingStatus.inProgress:
@@ -25,6 +35,8 @@ extension BookingStatusExt on BookingStatus {
         return BookingStatus.confirmed;
       case 'inProgress':
         return BookingStatus.inProgress;
+      case 'accepted':
+        return BookingStatus.accepted;
       case 'completed':
         return BookingStatus.completed;
       case 'cancelled':
@@ -49,10 +61,13 @@ class BookingModel {
   final DateTime bookingDate;
   final int totalHours;
   final num ratePerHour;
-  final num totalAmount;
+  final double totalAmount;
   final BookingStatus status;
   final String? deliveryNotes;
   final DateTime createdAt;
+  final String paymentStatus; // 'unpaid' | 'pending' | 'paid'
+  final double ownerPayoutAmount; // 95.5% share
+  final double platformFee;
 
   BookingModel({
     required this.id,
@@ -60,6 +75,9 @@ class BookingModel {
     required this.equipmentName,
     required this.equipmentImageUrl,
     required this.ownerId,
+    required this.paymentStatus,
+    required this.ownerPayoutAmount,
+    required this.platformFee,
 
     required this.renterId,
     required this.renterName,
@@ -93,6 +111,9 @@ class BookingModel {
       'totalAmount': totalAmount,
       'status': status.name,
       'deliveryNotes': deliveryNotes,
+      'paymentStatus': paymentStatus,
+      'ownerPayoutAmount': ownerPayoutAmount,
+      'platformFee': platformFee,
       'createdAt': Timestamp.fromDate(createdAt),
     };
   }
@@ -114,11 +135,17 @@ class BookingModel {
           : DateTime.now(),
       totalHours: map['totalHours'] as int? ?? 1,
       ratePerHour: map['ratePerHour'] as num? ?? 0,
-      totalAmount: map['totalAmount'] as num? ?? 0,
+      totalAmount: map['totalAmount'] as double? ?? 0,
       status: BookingStatusExt.fromString(
         map['status'] as String? ?? 'pending',
       ),
+      platformFee: (map['platformFee'] ?? (map['totalAmount'] ?? 0) * 0.045)
+          .toDouble(),
       deliveryNotes: map['deliveryNotes'] as String?,
+      paymentStatus: map['paymentStatus'] ?? 'unpaid',
+      ownerPayoutAmount:
+          (map['ownerPayoutAmount'] ?? (map['totalAmount'] ?? 0) * 0.955)
+              .toDouble(),
       createdAt: map['createdAt'] != null
           ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.now(),

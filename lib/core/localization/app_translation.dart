@@ -53,6 +53,15 @@ class AppTranslations {
       'save': 'Save',
       'rate_per_hour': '₹/hour',
       'valid_mobile_number': 'Please enter a valid 10-digit mobile number',
+      'payout_details': 'Bank & Payout Details',
+      'payout_info_banner':
+          'Receive 95.5% of every rental payment directly into your bank account (4.5% platform & gateway fee).',
+      'account_holder_name': 'Account Holder Name',
+      'bank_account_number': 'Bank Account Number',
+      'ifsc_code': 'IFSC Code',
+      'upi_id': 'UPI ID (Optional)',
+      'save_payout_details': 'Save Payout Details',
+      'payout_saved_msg': 'Payout details saved successfully!',
     },
     'hi': {
       'app_title': 'किसान कनेक्ट',
@@ -107,6 +116,15 @@ class AppTranslations {
       'save': 'सुरक्षित करें',
       'rate_per_hour': '₹/घंटा',
       'valid_mobile_number': 'कृपया 10 अंकों का सही मोबाइल नंबर दर्ज करें',
+      'payout_details': 'बैंक और भुगतान विवरण',
+      'payout_info_banner':
+          'प्रत्येक बुकिंग भुगतान का 95.5% सीधे अपने बैंक खाते में प्राप्त करें (4.5% प्लेटफॉर्म व गेटवे शुल्क)।',
+      'account_holder_name': 'खाताधारक का नाम',
+      'bank_account_number': 'बैंक खाता संख्या',
+      'ifsc_code': 'IFSC कोड',
+      'upi_id': 'UPI आईडी (वैकल्पिक)',
+      'save_payout_details': 'भुगतान विवरण सुरक्षित करें',
+      'payout_saved_msg': 'भुगतान विवरण सफलतापूर्वक सहेजा गया!',
     },
   };
 

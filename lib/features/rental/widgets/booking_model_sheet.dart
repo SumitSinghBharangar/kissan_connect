@@ -25,7 +25,7 @@ class _BookingModalSheetState extends State<BookingModalSheet> {
   final TextEditingController _notesController = TextEditingController();
   bool _isBooking = false;
 
-  num get _totalEstimate => widget.equipment.ratePerHour * _selectedHours;
+  num get _totalEstimate => (widget.equipment.ratePerHour) * (_selectedHours);
 
   Future<void> _pickDate() async {
     final DateTime? picked = await showDatePicker(
@@ -63,7 +63,6 @@ class _BookingModalSheetState extends State<BookingModalSheet> {
     setState(() => _isBooking = true);
 
     try {
-      
       final ownerDoc = await FirebaseFirestore.instance
           .collection('users')
           .doc(widget.equipment.ownerId)
@@ -96,9 +95,12 @@ class _BookingModalSheetState extends State<BookingModalSheet> {
         bookingDate: _selectedDate,
         totalHours: _selectedHours,
         ratePerHour: widget.equipment.ratePerHour,
-        totalAmount: _totalEstimate,
+        totalAmount: _totalEstimate.toDouble(),
         deliveryNotes: _notesController.text.trim(),
         createdAt: DateTime.now(),
+        paymentStatus: 'unpaind',
+        ownerPayoutAmount: _totalEstimate * 0.955,
+        platformFee: _totalEstimate * 0.045,
       );
 
       await docRef.set(booking.toMap());

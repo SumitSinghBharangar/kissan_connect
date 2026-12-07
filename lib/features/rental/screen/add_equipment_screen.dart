@@ -125,7 +125,7 @@ class _AddEquipmentScreenState extends State<AddEquipmentScreen> {
         name: _nameController.text.trim(),
         category: _selectedCategory,
         typeLabel: _selectedCategory.name,
-        ratePerHour: num.parse(_rateController.text.trim()),
+        ratePerHour: double.parse(_rateController.text.trim()),
         location: _locationController.text.trim(),
         rating: 5.0,
         imageUrl: _uploadedImageUrl!,
