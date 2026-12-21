@@ -8,7 +8,6 @@ enum BookingStatus {
   inProgress,
   completed,
   cancelled,
-  
 }
 
 extension BookingStatusExt on BookingStatus {

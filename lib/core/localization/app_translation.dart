@@ -62,6 +62,10 @@ class AppTranslations {
       'upi_id': 'UPI ID (Optional)',
       'save_payout_details': 'Save Payout Details',
       'payout_saved_msg': 'Payout details saved successfully!',
+      'my_earnings': 'My Earnings',
+      'total_earned': 'Total Earned (95.5%)',
+      'pending_payouts': 'Pending Payouts',
+      'transaction_history': 'Transaction History',
     },
     'hi': {
       'app_title': 'किसान कनेक्ट',
@@ -125,6 +129,10 @@ class AppTranslations {
       'upi_id': 'UPI आईडी (वैकल्पिक)',
       'save_payout_details': 'भुगतान विवरण सुरक्षित करें',
       'payout_saved_msg': 'भुगतान विवरण सफलतापूर्वक सहेजा गया!',
+      'my_earnings': 'मेरी कमाई',
+      'total_earned': 'कुल कमाई (95.5%)',
+      'pending_payouts': 'लंबित भुगतान',
+      'transaction_history': 'लेनदेन इतिहास',
     },
   };
 
