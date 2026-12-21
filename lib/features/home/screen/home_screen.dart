@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:kissan_connect/core/constants/app_colors.dart';
 import 'package:kissan_connect/core/localization/locale_provider.dart';
+import 'package:kissan_connect/features/expert_advice/screens/experts_list_screen.dart';
 import 'package:kissan_connect/features/mandi/screens/mandi_screen.dart';
 import 'package:kissan_connect/features/notifications/screens/notification_screen.dart';
 import 'package:kissan_connect/features/profile/provider/user_provider.dart';
@@ -188,9 +189,7 @@ class HomeScreen extends StatelessWidget {
         'title': context.tr('expert_advice'),
         'icon': Icons.support_agent_outlined,
         'color': const Color(0xFF2E7D32),
-        'screen': const Scaffold(
-          body: Center(child: Text('Agri Expert Consultation Screen')),
-        ),
+        'screen': ExpertsListScreen(),
       },
       {
         'title': context.tr('schemes'),
